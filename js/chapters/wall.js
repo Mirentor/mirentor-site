@@ -740,7 +740,7 @@ function heroPicture(id) {
   const set = (ext) => `${heroAsset(`${id}-land.${ext}`)} 1536w, ${heroAsset(`${id}-land@2x.${ext}`)} 2560w`;
   const src = Object.assign(document.createElement('source'), { type: 'image/avif', srcset: set('avif'), sizes: 'calc(100vw - 48px)' });
   const img = Object.assign(document.createElement('img'), { alt: '', width: 1536, height: 864, decoding: 'async', loading: 'eager', srcset: set('webp'), sizes: 'calc(100vw - 48px)', src: heroAsset(`${id}-land.webp`) });
-  pic.append(src, img);
+  pic.append(img);
   return pic;
 }
 

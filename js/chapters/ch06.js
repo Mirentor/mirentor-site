@@ -1,6 +1,6 @@
 
 const STEPS = ['industry', 'workers', 'pay', 'city'];
-const COUNTRY_CODE = { panama: 'PA', medellin: 'CO', lima: 'PE', cdmx: 'MX' };
+const COUNTRY_CODE = { panama: 'PA', medellin: 'CO', cdmx: 'MX', sf: 'US', chicago: 'US', saopaulo: 'BR' };
 const VERDICT = STEPS.length;
 const ADVANCE_MS = 280;
 const ENTER_MS = 240;
@@ -18,12 +18,8 @@ const typeMs = (value) => Math.min(300, 40 + [...value].length * 14);
 export function verdict({ industry, workers, pay }) {
   if (pay === 'no') return { level: 'notyet', reason: 'pay', checks: [] };
   if (industry === 'office') return { level: 'notyet', reason: 'office', checks: [] };
-  if (workers === 'lt50') return { level: 'notyet', reason: 'small', checks: [] };
-  if (workers === 'gt5000') return { level: 'notyet', reason: 'large', checks: [] };
   const checks = [];
-  if (industry === 'other') checks.push('industry');
-  if (workers === '50-99') checks.push('size-small');
-  if (workers === '501-5000') checks.push('size-large');
+  if (workers === 'gt1000') checks.push('size-large');
   if (pay === 'unsure') checks.push('pay');
   return checks.length ? { level: 'possible', reason: 'possible', checks } : { level: 'strong', reason: 'strong', checks };
 }
@@ -263,7 +259,7 @@ export function init(el, { tier = 'full', strings = {} } = {}) {
       cityId: answers.city, countryCode: COUNTRY_CODE[answers.city] || '', verdict: verdict(answers).level,
     };
     window.dispatchEvent(new CustomEvent('mirentor:prefill', { detail }));
-    const target = document.getElementById('lista-de-espera');
+    const target = document.getElementById('registro');
     if (!target) return;
     target.scrollIntoView({ behavior: motion && e.detail > 0 ? 'smooth' : 'auto', block: 'start' });
     if (!target.contains(document.activeElement)) {

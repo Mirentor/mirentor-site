@@ -1,8 +1,8 @@
 
 const ORDER = ['business', 'workers', 'industry', 'city', 'country', 'site_wifi', 'site_lead', 'contact', 'email', 'whatsapp', 'pay_ack'];
 const REQUIRED = ORDER.filter((n) => n !== 'whatsapp');
-const RANGES = { lt50: 'ch09_range_lt50', '50-99': 'ch09_range_50_99', '100-500': 'ch09_range_100_500', '501-5000': 'ch09_range_501_5000', gt5000: 'ch09_range_gt5000' };
-const ALIASES = { PA: ['panama'], CO: ['colombia'], PE: ['peru'], MX: ['mexico'], US: ['united states', 'estados unidos', 'usa', 'us', 'eeuu', 'ee uu', 'ee. uu.', 'ee.uu.'] };
+const RANGES = { lt10: 'ch09_range_lt10', '10-49': 'ch09_range_10_49', '50-199': 'ch09_range_50_199', '200-999': 'ch09_range_200_999', gt1000: 'ch09_range_gt1000' };
+const ALIASES = { PA: ['panama'], CO: ['colombia'], PE: ['peru'], MX: ['mexico'], BR: ['brasil', 'brazil'], US: ['united states', 'estados unidos', 'usa', 'us', 'eeuu', 'ee uu', 'ee. uu.', 'ee.uu.'] };
 const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CORNER = [[-8, -8], [8, -8], [8, 8], [-8, 8]];
@@ -21,7 +21,7 @@ export function parseWorkers(raw) {
   return NaN;
 }
 
-export const outOfRange = (n) => Number.isInteger(n) && n > 0 && (n < 50 || n > 5000);
+export const outOfRange = (n) => Number.isInteger(n) && n > 0 && n > 5000;
 
 export function check(name, value) {
   const v = typeof value === 'string' ? value.trim() : value;
@@ -172,10 +172,12 @@ export function init(el, { tier = 'full', strings = {} } = {}) {
     const label = submit.textContent;
     submit.disabled = true;
     submit.textContent = t('ch09_submit_sending');
-    const body = { id: entryId(), lang: document.documentElement.lang === 'en' ? 'en' : 'es' };
+    const body = { id: entryId(), lang: document.documentElement.lang.slice(0, 2) };
     for (const name of ORDER) body[name] = name === 'pay_ack' ? (input(name).checked ? 'yes' : '') : String(valueOf(name)).trim();
     body.website = input('website')?.value || '';
     try { const ref = sessionStorage.getItem('mirentor:ref') || ''; if (/^[a-z0-9]{6}$/.test(ref)) body.ref = ref; } catch { /* storage blocked */ }
+    const visit = window.mirentorVisita?.(); // where this visit came from (js/medicion.js); none when measuring is off
+    if (visit) body.visit = visit;
     let ok = false;
     try {
       const r = await fetch(form.dataset.api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

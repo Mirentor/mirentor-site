@@ -21,9 +21,7 @@ function makePicture(id) {
     s.sizes = o === 'land' ? 'calc(100vw - 48px)' : 'calc(100vw - 32px)';
     p.appendChild(s);
   };
-  add('image/avif', '(max-width: 767px)', 'port');
   add('image/webp', '(max-width: 767px)', 'port');
-  add('image/avif', '', 'land');
   const img = document.createElement('img');
   img.alt = '';
   img.width = 1536;

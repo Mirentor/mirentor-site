@@ -36,7 +36,7 @@ function landBack() {
   return true;
 }
 
-const primaries = [...document.querySelectorAll('main .btn:not(.btn-ghost), #lista-de-espera')];
+const primaries = [...document.querySelectorAll('main .btn:not(.btn-ghost), #registro')];
 if (primaries.length && 'IntersectionObserver' in window) {
   const inView = new Set();
   const io = new IntersectionObserver((entries) => {

@@ -2,10 +2,12 @@
 export const CITIES = {
   panama: { tz: 'America/Panama', code: 'PA' },
   medellin: { tz: 'America/Bogota', code: 'CO' },
-  lima: { tz: 'America/Lima', code: 'PE' },
   cdmx: { tz: 'America/Mexico_City', code: 'MX' },
+  sf: { tz: 'America/Los_Angeles', code: 'US' },
+  chicago: { tz: 'America/Chicago', code: 'US' },
+  saopaulo: { tz: 'America/Sao_Paulo', code: 'BR' },
 };
-const ROUTES = [['panama', 'medellin'], ['medellin', 'lima'], ['panama', 'cdmx']];
+const ROUTES = [['panama', 'medellin'], ['medellin', 'saopaulo'], ['panama', 'cdmx'], ['cdmx', 'sf'], ['cdmx', 'chicago']];
 const JOINT_MS = 160;
 const RING_MS = 320;
 const RING_LAG = 60;
@@ -25,7 +27,7 @@ export function pickDefault(visitorTz, ids = Object.keys(CITIES)) {
 
 export function localTime(date, tz, lang = 'es') {
   const opts = lang === 'en' ? { timeZone: tz, hour: 'numeric', minute: '2-digit' } : { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
-  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-419', opts).format(date).replace(/\s/g, '\u00a0');
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : lang.startsWith('pt') ? 'pt-BR' : 'es-419', opts).format(date).replace(/\s/g, '\u00a0');
 }
 
 export function utcOffset(date, tz) {
@@ -134,7 +136,7 @@ export function init(el, { tier = 'full', lang = document.documentElement.lang }
       e.preventDefault();
       const detail = { city: text(card.querySelector('.ch07-card-city')), country: text(card.querySelector('.ch07-card-country')), cityId: id, countryCode: CITIES[id]?.code || '', source: 'ch07' };
       window.dispatchEvent(new CustomEvent('mirentor:prefill', { detail }));
-      const target = document.getElementById('lista-de-espera');
+      const target = document.getElementById('registro');
       if (!target) return;
       target.scrollIntoView({ behavior: motion && e.detail > 0 ? 'smooth' : 'auto', block: 'start' });
       if (!target.contains(document.activeElement)) {

@@ -1,0 +1,33 @@
+.site-nav a.v2-nav-partners { position: relative; padding-left: 28px; }
+.site-nav a.v2-nav-partners::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 14px; margin-top: -7px; background: rgba(233, 235, 236, 0.22); }
+.site-nav a.v2-nav-partners::after { content: "↗"; margin-left: 5px; font-size: 0.85em; color: var(--signal); }
+/* mobile: partners link in the header (the top nav is hidden below 900px) */
+.v2-hdr-partners { display: none; }
+@media (max-width: 899px) {
+  .v2-hdr-partners { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; color: var(--porcelain); font: 500 13px/1 var(--sans); text-decoration: none; border: 1px solid var(--signal); border-radius: 2px; white-space: nowrap; }
+  .v2-hdr-partners::after { content: "↗"; color: var(--signal); }
+}
+@media (max-width: 479px) {
+  .lang a[aria-current="page"] { display: none; }
+  .header-actions { gap: 6px; }
+  .v2-hdr-partners { padding: 0 7px; }
+}
+@media (max-width: 429px) {
+  .header-cta { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 379px) {
+  .brand .logo { height: 20px; }
+  .v2-hdr-partners { font-size: 12px; padding: 0 6px; }
+}
+
+/* three languages in the header: tighter on phones, so logo, partners, languages and the button fit from 360px */
+@media (max-width: 479px) { .site-header .lang a { min-width: 26px; padding: 0 3px; } }
+@media (max-width: 429px) {
+  .site-header { gap: 10px; }
+  .site-header .brand .logo { height: 21px; }
+  .site-header .header-actions { gap: 5px; }
+  .site-header .v2-hdr-partners { padding: 0 6px; }
+  .site-header .v2-hdr-partners::after { content: none; }
+  .site-header .header-cta { padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 379px) { .site-header .brand .logo { height: 19px; } .site-header .header-cta { font-size: 13px; } }
