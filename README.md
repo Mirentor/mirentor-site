@@ -18,6 +18,12 @@ Takes the waitlist form from the Mirentor site, keeps every sign-up on disk, and
   neither is set. `node tools/clicks.mjs` prints it by company, joined with the `outreach/*-links-*.csv` files.
 - A sign-up that arrived through a coded link carries the code: Leads column M says `email code k7m2qx`.
 
+- `POST /api/partner`: the partner pages' form. Kept in `partners.jsonl`, then one row in the lead log's "Site partners" tab
+  (made the first time, with its headings; columns Owner and Status are the team's). Same answers as `/api/waitlist`.
+- `POST /api/event`: the site's own measurement (`js/medicion.js`), no cookies and no address kept: a random id per
+  browser tab, country, phone or computer, page, source, campaign and what was used. Kept 12 months in `events.jsonl`.
+  Every 5 minutes the "Site visits" tab is rewritten with one row per visit; when a visit sends a form, its lead id is there.
+
 ## Environment
 
 | Key | Value |

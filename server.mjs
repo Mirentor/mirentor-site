@@ -7,6 +7,9 @@ import { parseEntry, REF } from './lib/entry.mjs';
 import { openStore } from './lib/store.mjs';
 import { sheetsClient } from './lib/sheets.mjs';
 import { syncOne, syncPending } from './lib/sync.mjs';
+import { openEvents, parseEvent } from './lib/events.mjs';
+import { openPartners, parsePartner } from './lib/partner.mjs';
+import { createTabs } from './lib/tabs.mjs';
 import { createDesk } from './lib/desk.mjs';
 import { createSales } from './lib/sales.mjs';
 import { startTeam } from './lib/team/api.mjs';
@@ -16,6 +19,7 @@ const MAX_BODY = 16 * 1024;
 const WINDOW_MS = 10 * 60 * 1000;
 const SYNC_TIMEOUT_MS = 8000;
 const MAX_VISIT = 1024;
+const EVENT_LIMIT = 150;
 const PAGE = /^\/[a-z0-9/-]{0,60}$/;
 const HOW = new Set(['interact', 'timer']);
 
@@ -31,9 +35,11 @@ const sameToken = (given, want) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
-export function createServer({ store, sheets, origins, limit = 10, visitLimit = 30, desk = null, sales = null, adminToken = '', team = null, alerts = null, log = console.error }) {
+export function createServer({ store, sheets, origins, limit = 10, visitLimit = 30, desk = null, sales = null, adminToken = '', team = null, alerts = null, events = null, partners = null, tabs = null, log = console.error }) {
   const hits = new Map();
   const visitHits = new Map();
+  const eventHits = new Map();
+  const partnerHits = new Map();
 
   function limited(ip, map = hits, max = limit) {
     const now = Date.now();
@@ -93,6 +99,24 @@ export function createServer({ store, sheets, origins, limit = 10, visitLimit = 
       console.log(`visit c=${rec.c} country=${rec.country} page=${rec.page} how=${rec.how}`);
       return send(204);
     }
+    // The site's own measurement (js/medicion.js): pages, source and what was used, by a random id per tab.
+    // lib/events.mjs says what is kept. The address is only used to count requests, in memory.
+    if (pathname === '/api/event' && events) {
+      if (!allowed) return send(403, { ok: false });
+      if (req.method !== 'POST') return send(405, { ok: false });
+      if (limited(ipOf(req), eventHits, EVENT_LIMIT)) return send(429, { ok: false });
+      let raw = '';
+      for await (const chunk of req) {
+        raw += chunk;
+        if (raw.length > MAX_VISIT) return send(413, { ok: false });
+      }
+      let b;
+      try { b = JSON.parse(raw); } catch { return send(400, { ok: false }); }
+      const rec = parseEvent(b, { country: countryOf(req), ua: req.headers['user-agent'] });
+      if (!rec) return send(400, { ok: false });
+      events.add(rec);
+      return send(204);
+    }
     // The visit list for our own report (tools/clicks.mjs), behind a bearer token. No token configured: off.
     if (pathname === '/api/visits' && adminToken) {
       const auth = String(req.headers.authorization || '');
@@ -114,14 +138,15 @@ export function createServer({ store, sheets, origins, limit = 10, visitLimit = 
       }
       try { return send(200, { ok: true, config: alerts.configure(JSON.parse(raw)) }); } catch (err) { return send(400, { ok: false, error: err.message }); }
     }
-    if (pathname !== '/api/waitlist') return send(404, { ok: false });
+    const partnerPost = pathname === '/api/partner' && !!partners;
+    if (pathname !== '/api/waitlist' && !partnerPost) return send(404, { ok: false });
     if (!allowed) return send(403, { ok: false });
     if (req.method === 'OPTIONS') {
       res.writeHead(204, { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600', vary: 'Origin' }).end();
       return;
     }
     if (req.method !== 'POST') return send(405, { ok: false });
-    if (limited(ipOf(req))) return send(429, { ok: false });
+    if (partnerPost ? limited(ipOf(req), partnerHits) : limited(ipOf(req))) return send(429, { ok: false });
 
     let raw = '';
     for await (const chunk of req) {
@@ -131,6 +156,21 @@ export function createServer({ store, sheets, origins, limit = 10, visitLimit = 
     let body;
     try { body = JSON.parse(raw); } catch { return send(400, { ok: false, errors: ['body'] }); }
 
+    if (partnerPost) {
+      const p = parsePartner(body);
+      if (!p.ok) return send(400, { ok: false, errors: p.errors });
+      if (p.spam) return send(200, { ok: true });
+      const first = !partners.get(p.entry.id);
+      const saved = partners.put(p.entry);
+      if (first && events) events.lead(saved.visit, saved.leadId);
+      if (first && alerts?.onPartner) alerts.onPartner(saved);
+      let inSheet = saved.row != null;
+      if (!inSheet && tabs) {
+        try { await withTimeout(tabs.syncPartner(saved), SYNC_TIMEOUT_MS); inSheet = true; } catch (err) { log(`partner ${saved.leadId}: ${err.message}`); }
+      }
+      return send(inSheet ? 200 : 202, { ok: true, leadId: saved.leadId, synced: inSheet });
+    }
+
     const r = parseEntry(body);
     if (!r.ok) return send(400, { ok: false, errors: r.errors });
     if (r.spam) return send(200, { ok: true });
@@ -138,6 +178,7 @@ export function createServer({ store, sheets, origins, limit = 10, visitLimit = 
     const isNew = !store.get(r.entry.id);
     const kept = store.put(r.entry);
     // The rep's alert goes out on its own; the visitor's answer never waits on Slack.
+    if (isNew && events) events.lead(kept.visit, kept.leadId);
     if (isNew && alerts) alerts.onEntry(kept);
     const synced = kept.row != null || (await sync(kept));
     return send(synced ? 200 : 202, { ok: true, leadId: kept.leadId, synced });
@@ -173,6 +214,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Speed-to-lead alerts read their config from the data disk; until PUT /api/alerts/config sets one they are off.
   const alerts = createAlerts({ dir: store.dir, api: slackApi() });
   setInterval(() => alerts.tick(), 60_000).unref();
-  createServer({ store, sheets, origins, desk, sales, adminToken, team, alerts }).listen(port, () => console.log(`waitlist on ${port}, sheets ${sheets ? 'on' : 'off'}, desk ${desk ? 'on' : 'off'}, sales ${sales ? 'on' : 'off'}, team ${team ? 'on' : 'off'}, alerts ${alerts.publicConfig().mode}, ${store.pending().length} pending`));
+  // The partner form and the site's own measurement: on disk first, then the "Site partners" and "Site visits" tabs.
+  const events = openEvents(store.dir);
+  const partners = openPartners(store.dir);
+  const tabs = sheets ? createTabs({ sheets, partners, events }) : null;
+  setInterval(() => events.prune(), 24 * 60 * 60 * 1000).unref();
+  if (tabs) { tabs.tick(); setInterval(() => tabs.tick(), 5 * 60_000).unref(); }
+  createServer({ store, sheets, origins, desk, sales, adminToken, team, alerts, events, partners, tabs }).listen(port, () => console.log(`waitlist on ${port}, sheets ${sheets ? 'on' : 'off'}, desk ${desk ? 'on' : 'off'}, sales ${sales ? 'on' : 'off'}, team ${team ? 'on' : 'off'}, alerts ${alerts.publicConfig().mode}, ${store.pending().length} pending`));
   if (sheets) { syncPending(store, sheets); setInterval(() => syncPending(store, sheets), 60_000); }
 }
